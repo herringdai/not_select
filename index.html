@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>iOS Image Interaction Demo</title>
+    <style>
+        /* 全局重置 */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background-color: #333;
+            /*以此衬托手机白色背景*/
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        /* 手机外壳容器 */
+        .phone-mockup {
+            width: 375px;
+            height: 812px;
+            background-color: #F8F9FB;
+            /* 常见的iOS背景灰白 */
+            border-radius: 40px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* 1. 顶部状态栏图片 */
+        .top-nav-img {
+            width: 100%;
+            height: auto;
+            display: block;
+            /* 防止被拉伸变形 */
+            object-fit: contain;
+        }
+
+        /* 中间内容区域：包含卡片和输入框 */
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            /* 让内容靠下排列 */
+            padding-bottom: -10px;
+            /* 输入框与键盘之间的间隙 */
+        }
+
+        /* 卡片容器 */
+        .cards-container {
+            display: flex;
+            justify-content: flex-start;
+            padding: 0 16px;
+            margin-bottom: 0px;
+            /* 卡片距离输入框的距离 */
+            overflow-x: auto;
+            gap: 11px;
+            /* 隐藏滚动条 */
+            scrollbar-width: none;
+            transform: translateY(18px);
+        }
+
+        .cards-container::-webkit-scrollbar {
+            display: none;
+        }
+
+        /* 单个卡片样式 */
+        .card {
+            flex: 0 0 auto;
+            width: 120px;
+            display: flex;
+            flex-direction: column;
+            cursor: pointer;
+            transition: transform 0.1s ease;
+        }
+
+        .card:active {
+            transform: scale(0.98);
+        }
+
+        /* 点击瞬间图片透明度变70% */
+        .card:active .card-img {
+            opacity: 0.9;
+        }
+
+        /* 图片包裹层（用于定位角标） */
+        .img-wrapper {
+            position: relative;
+            width: 120px;
+            height: 68px;
+            margin-bottom: 8px;
+        }
+
+        .card-img {
+            width: 100%;
+            height: 100%;
+            border-radius: 12px;
+            object-fit: cover;
+            border: 2px solid transparent;
+            transition: all 0.2s ease;
+        }
+
+        /* 选中态：蓝色描边 - 已移除 */
+        /* .card.active .card-img {
+            border-color: #007AFF;
+        } */
+
+        /* 选中态：角标 */
+        .check-badge {
+            position: absolute;
+            bottom: -6px;
+            right: -6px;
+            width: 20px;
+            height: 20px;
+            background-color: #007AFF;
+            border-radius: 50%;
+            border: 2px solid #fff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 12px;
+            opacity: 0;
+            transform: scale(0);
+            transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        /* .card.active .check-badge {
+            opacity: 1;
+            transform: scale(1);
+        } */
+
+        /* 卡片文字 */
+        .card-text {
+            font-size: 12px;
+            color: #646A73;
+            text-align: left;
+            transition: color 0.2s;
+            font-weight: 300;
+        }
+
+        .card.active .card-text {
+            color: #646A73;
+            font-weight: 300;
+        }
+
+        /* 2. 输入框区域 */
+        .input-section {
+            width: 100%;
+            /* 关键点：左右 padding 13px */
+            padding: 0 0px;
+            box-sizing: border-box;
+            position: relative;
+            /* Ensure container is relative for absolute positioning of new images */
+        }
+
+        .input-box-img {
+            width: 100%;
+            display: block;
+            height: auto;
+            /* 加上阴影让它更像悬浮的 */
+            border-radius: 12px;
+            transform: translateY(10px);
+            transition: opacity 0.5s ease;
+        }
+
+        /* Helper class for the incoming image during transition */
+        .input-box-img.incoming {
+            position: absolute;
+            top: 0;
+            left: 0;
+            opacity: 0;
+            z-index: 10;
+        }
+
+        /* 3. 底部键盘图片 */
+        .keyboard-img {
+            width: 100%;
+            height: auto;
+            display: block;
+            background-color: #CED2D9;
+            /* 键盘背景色防露白 */
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="phone-mockup">
+
+        <!-- 顶部导航 (图片) -->
+        <!-- 请确保文件名为: 顶部导航的手机电量信息.png -->
+        <img src="./顶部导航的手机电量信息.png" alt="Top Navigation" class="top-nav-img"
+            onerror="this.style.backgroundColor='#eee'; this.alt='请放置: 顶部导航的手机电量信息.png'">
+
+        <!-- 中间主要内容 -->
+        <div class="main-content">
+
+            <!-- 卡片选择区 -->
+            <div class="cards-container">
+                <!-- 卡片 1 -->
+                <div class="card" onclick="selectCard(this)">
+                    <div class="img-wrapper">
+                        <img src="./Frame 2147225052.png" class="card-img" alt="Abstract">
+                        <div class="check-badge">✓</div>
+                    </div>
+                    <span class="card-text">莫奈风格插画</span>
+                </div>
+
+                <!-- 卡片 2 (小狗 - 默认选中) -->
+                <div class="card active" onclick="selectCard(this)">
+                    <div class="img-wrapper">
+                        <img src="./Frame 2147225051.png" class="card-img" alt="Puppy">
+                        <div class="check-badge">✓</div>
+                    </div>
+                    <span class="card-text">你的专属宠物</span>
+                </div>
+
+                <!-- 卡片 3 -->
+                <div class="card" onclick="selectCard(this)">
+                    <div class="img-wrapper">
+                        <img src="./Frame 2147225050.png" class="card-img" alt="Bus">
+                        <div class="check-badge">✓</div>
+                    </div>
+                    <span class="card-text">跟着春天出发</span>
+                </div>
+
+                <!-- 卡片 4 -->
+                <div class="card" onclick="selectCard(this)">
+                    <div class="img-wrapper">
+                        <img src="./04.png" class="card-img" alt="Card 4">
+                        <div class="check-badge">✓</div>
+                    </div>
+                    <span class="card-text">新增卡片</span>
+                </div>
+            </div>
+
+            <!-- 输入框 (图片) -->
+            <div class="input-section">
+                <!-- 请确保文件名为: InputBox.png -->
+                <img src="./InputBox.png" alt="Input Box" class="input-box-img" id="current-input-img"
+                    onerror="this.style.backgroundColor='#fff'; this.style.height='50px'; this.style.borderRadius='25px'; this.alt='请放置: InputBox.png'">
+            </div>
+        </div>
+
+        <!-- 底部键盘 (图片) -->
+        <!-- 请确保文件名为: 键盘.png -->
+        <img src="./键盘.png" alt="Keyboard" class="keyboard-img"
+            onerror="this.style.backgroundColor='#ccc'; this.style.height='280px'; this.alt='请放置: 键盘.png'">
+
+    </div>
+
+    <script>
+        // 图片映射数组
+        const inputImages = [
+            './InputBox.png',
+            './InputBox-1.png',
+            './InputBox-2.png',
+            './_Input-text-4.png'
+        ];
+
+        // 交互逻辑：点击卡片切换选中态并切换图片
+        function selectCard(element) {
+            // 1. 移除所有卡片的 active 类
+            const cards = document.querySelectorAll('.card');
+            let selectedIndex = 0;
+
+            cards.forEach((card, index) => {
+                if (card === element) {
+                    selectedIndex = index;
+                }
+                card.classList.remove('active');
+            });
+
+            // 2. 给当前点击的卡片添加 active 类
+            element.classList.add('active');
+
+            // 3. 切换输入框图片
+            switchInputImage(selectedIndex);
+        }
+
+        function switchInputImage(index) {
+            const container = document.querySelector('.input-section');
+            const currentImg = container.querySelector('.input-box-img:not(.incoming)'); // Get the current visible image
+            const newImgSrc = inputImages[index] || inputImages[0];
+
+            // 如果当前图片已经是目标图片，则不进行切换
+            // 注意：这里简单判断 src 是否包含文件名，或者直接比较完整路径
+            if (currentImg && currentImg.src.includes(newImgSrc.replace('./', ''))) {
+                return;
+            }
+
+            // 创建新图片
+            const newImg = document.createElement('img');
+            newImg.src = newImgSrc;
+            newImg.className = 'input-box-img incoming';
+            newImg.alt = 'Input Box';
+
+            // 添加到容器
+            container.appendChild(newImg);
+
+            // 强制重绘以触发 transition
+            newImg.offsetHeight;
+
+            // 开始过渡：新图片透明度变 1
+            newImg.style.opacity = '1';
+
+            // 旧图片透明度变 0 (可选，如果新图片是不透明的，这一步其实视觉上被覆盖了，但为了逻辑完整)
+            if (currentImg) {
+                // currentImg.style.opacity = '0'; // 如果需要旧图片淡出
+            }
+
+            // 过渡结束后清理
+            setTimeout(() => {
+                if (currentImg) {
+                    currentImg.remove();
+                }
+                newImg.classList.remove('incoming');
+            }, 500); // 500ms matches CSS transition time
+        }
+    </script>
+</body>
+
+</html>
